@@ -1,0 +1,141 @@
+// Node.js bindings for Blood's `diff` package. The JavaScript API in `index.js`
+// wraps these exports: it validates arguments, turns text into bytes, and
+// turns the packed edit lists returned here into objects.
+namespace diff_blood
+
+/// Edits as five numbers each: op (0 equal, 1 delete, 2 insert), then the
+/// 0-based start and the length in lines on the old and on the new side.
+fn pack(edits: [diff.Edit]) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    for i in 0..edits.len() {
+        let e = edits[i]
+        let op: f64 = match e.op {
+            diff.EditOp.Equal => 0.0,
+            diff.EditOp.Delete => 1.0,
+            diff.EditOp.Insert => 2.0,
+        }
+        out.push(op)
+        out.push(e.a_start.to_f64())
+        out.push(e.a_len.to_f64())
+        out.push(e.b_start.to_f64())
+        out.push(e.b_len.to_f64())
+    }
+    out
+}
+
+fn algorithm_of(minimal: bool) -> diff.Algorithm {
+    if minimal { diff.Algorithm.Minimal } else { diff.Algorithm.Standard }
+}
+
+fn options_of(space: u32, ignore_case: bool, minimal: bool) -> diff.Options {
+    let folded: diff.Space = if space == 1u32 { diff.Space.Trailing }
+        else if space == 2u32 { diff.Space.Change }
+        else if space == 3u32 { diff.Space.All }
+        else { diff.Space.Exact };
+    diff.Options { space: folded, ignore_case, ignore_blank: false, algorithm: algorithm_of(minimal) }
+}
+
+/// The line edits that turn `a` into `b`, packed as described at `pack`.
+@derive(napi.Export)
+pub fn lines(a: napi.Buffer, b: napi.Buffer) -> Vec<f64> {
+    let edits = diff.diff_lines(a.data.view_of(), b.data.view_of())
+    pack(edits.view_of())
+}
+
+/// Like `lines`, comparing lines under whitespace and case folding, or with
+/// the minimal search.
+@derive(napi.Export)
+pub fn lines_with(a: napi.Buffer, b: napi.Buffer, space: u32, ignore_case: bool, minimal: bool) -> Vec<f64> {
+    let c = diff.compare(a.data.view_of(), b.data.view_of(), options_of(space, ignore_case, minimal), 3u64)
+    pack(c.edits.view_of())
+}
+
+/// Lines added, deleted and kept, in that order.
+@derive(napi.Export)
+pub fn counts(a: napi.Buffer, b: napi.Buffer) -> Vec<f64> {
+    let edits = diff.diff_lines(a.data.view_of(), b.data.view_of())
+    let s = diff.stats(edits.view_of())
+    [s.added.to_f64(), s.deleted.to_f64(), s.equal.to_f64()]
+}
+
+/// A unified patch from `a` to `b`. Empty when the inputs are identical.
+@derive(napi.Export)
+pub fn unified(a: napi.Buffer, b: napi.Buffer, label_a: napi.Buffer, label_b: napi.Buffer, context: u32) -> napi.Buffer {
+    let out = diff.format_unified_raw(a.data.view_of(), b.data.view_of(), label_a.data.view_of(), label_b.data.view_of(), context.to_u64())
+    napi.Buffer.from_vec(out.into_vec())
+}
+
+/// The outcome of applying a patch: `code` is empty on success, and `at` is
+/// the 0-based patch line of the problem, or -1 when there is none.
+@derive(napi.Object)
+pub struct Applied { pub code: str, pub at: f64, pub data: napi.Buffer }
+
+fn refused(code: str, at: u64) -> Applied {
+    Applied { code: code.clone(), at: at.to_f64(), data: napi.Buffer.new() }
+}
+
+/// Applies a single-file unified patch to `base`.
+@derive(napi.Export)
+pub fn apply(base: napi.Buffer, patch: napi.Buffer) -> Applied {
+    try {
+        let out = diff.apply_unified(base.data.view_of(), patch.data.view_of())?
+        Applied { code: "", at: -1.0, data: napi.Buffer.from_vec(out.into_vec()) }
+    } catch {
+        diff.PatchError.NotAPatch => Applied { code: "ERR_DIFF_NOT_A_PATCH", at: -1.0, data: napi.Buffer.new() },
+        diff.PatchError.BadHunk { at } => refused("ERR_DIFF_BAD_HUNK", at),
+        diff.PatchError.Mismatch { at } => refused("ERR_DIFF_MISMATCH", at),
+        diff.PatchError.MultiFile { at } => refused("ERR_DIFF_MULTI_FILE", at),
+    }
+}
+
+@derive(napi.Object)
+pub struct Merged { pub data: napi.Buffer, pub conflicts: f64 }
+
+/// A three-way line merge. `style` is 0 for merge, 1 for diff3, 2 for zdiff3.
+@derive(napi.Export)
+pub fn merge(base: napi.Buffer, ours: napi.Buffer, theirs: napi.Buffer, style: u32, marker_size: u32, base_label: str, ours_label: str, theirs_label: str, eol: str) -> Merged {
+    let kind: diff.ConflictStyle = if style == 1u32 { diff.ConflictStyle.Diff3 }
+        else if style == 2u32 { diff.ConflictStyle.Zdiff3 }
+        else { diff.ConflictStyle.Merge };
+    let opts = diff.Merge3Options {
+        marker_size: marker_size.to_u64(),
+        style: kind,
+        base_label: base_label.clone(),
+        ours_label: ours_label.clone(),
+        theirs_label: theirs_label.clone(),
+        union_lists: false,
+        eol: eol.clone(),
+    }
+    let out = diff.merge_lines_3way(base.data.view_of(), ours.data.view_of(), theirs.data.view_of(), opts)
+    Merged { data: napi.Buffer.from_vec(out.bytes.into_vec()), conflicts: out.conflicts.to_f64() }
+}
+
+/// Whether the bytes look like a binary file rather than text.
+@derive(napi.Export)
+pub fn binary(data: napi.Buffer) -> bool {
+    diff.is_binary(data.data.view_of())
+}
+
+/// A base kept for comparing many revisions against it.
+pub struct Differ {
+    inner: diff.Differ
+}
+
+@derive(napi.Constructor)
+pub fn differ_new(base: napi.Buffer) -> Differ {
+    Differ { inner: diff.Differ.new(base.data.clone()) }
+}
+
+@derive(napi.Method)
+pub fn differ_lines(mut d: Differ, revision: napi.Buffer, minimal: bool) -> Vec<f64> {
+    d.inner.update(revision.data.view_of(), algorithm_of(minimal))
+    pack(d.inner.edits())
+}
+
+@derive(napi.Method)
+pub fn differ_original(d: Differ) -> napi.Buffer {
+    napi.Buffer.from_slice(d.inner.original())
+}
+
+@export("node_api_module_get_api_version_v1")
+pub fn api_version() -> i32 { 8 }
