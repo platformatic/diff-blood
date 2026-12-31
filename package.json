@@ -1,6 +1,6 @@
 {
   "name": "diff-blood",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Fast line diffs, unified patches and three-way merges for Node.js, powered by Blood's diff package",
   "license": "MIT",
   "repository": {
