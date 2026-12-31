@@ -1,6 +1,10 @@
 // Node.js bindings for Blood's `diff` package. The JavaScript API in `index.js`
 // wraps these exports: it validates arguments, turns text into bytes, and
 // turns the packed edit lists returned here into objects.
+//
+// The plain functions other than `binary` have an `_async` twin that runs on
+// the libuv thread pool and returns a promise. A patch that cannot be applied
+// reaches JavaScript as an error whose `code` names the `DiffError` variant.
 namespace diff_blood
 
 /// Edits as five numbers each: op (0 equal, 1 delete, 2 insert), then the
@@ -42,12 +46,20 @@ pub fn lines(a: napi.Buffer, b: napi.Buffer) -> Vec<f64> {
     pack(edits.view_of())
 }
 
+@derive(napi.Async)
+pub fn lines_async(a: napi.Buffer, b: napi.Buffer) -> Vec<f64> { lines(a, b) }
+
 /// Like `lines`, comparing lines under whitespace and case folding, or with
 /// the minimal search.
 @derive(napi.Export)
 pub fn lines_with(a: napi.Buffer, b: napi.Buffer, space: u32, ignore_case: bool, minimal: bool) -> Vec<f64> {
     let c = diff.compare(a.data.view_of(), b.data.view_of(), options_of(space, ignore_case, minimal), 3u64)
     pack(c.edits.view_of())
+}
+
+@derive(napi.Async)
+pub fn lines_with_async(a: napi.Buffer, b: napi.Buffer, space: u32, ignore_case: bool, minimal: bool) -> Vec<f64> {
+    lines_with(a, b, space, ignore_case, minimal)
 }
 
 /// Lines added, deleted and kept, in that order.
@@ -58,6 +70,9 @@ pub fn counts(a: napi.Buffer, b: napi.Buffer) -> Vec<f64> {
     [s.added.to_f64(), s.deleted.to_f64(), s.equal.to_f64()]
 }
 
+@derive(napi.Async)
+pub fn counts_async(a: napi.Buffer, b: napi.Buffer) -> Vec<f64> { counts(a, b) }
+
 /// A unified patch from `a` to `b`. Empty when the inputs are identical.
 @derive(napi.Export)
 pub fn unified(a: napi.Buffer, b: napi.Buffer, label_a: napi.Buffer, label_b: napi.Buffer, context: u32) -> napi.Buffer {
@@ -65,27 +80,45 @@ pub fn unified(a: napi.Buffer, b: napi.Buffer, label_a: napi.Buffer, label_b: na
     napi.Buffer.from_vec(out.into_vec())
 }
 
-/// The outcome of applying a patch: `code` is empty on success, and `at` is
-/// the 0-based patch line of the problem, or -1 when there is none.
-@derive(napi.Object)
-pub struct Applied { pub code: str, pub at: f64, pub data: napi.Buffer }
+@derive(napi.Async)
+pub fn unified_async(a: napi.Buffer, b: napi.Buffer, label_a: napi.Buffer, label_b: napi.Buffer, context: u32) -> napi.Buffer {
+    unified(a, b, label_a, label_b, context)
+}
 
-fn refused(code: str, at: u64) -> Applied {
-    Applied { code: code.clone(), at: at.to_f64(), data: napi.Buffer.new() }
+/// Why a patch could not be applied. The codes are `ERR_DIFF_NOT_A_PATCH`,
+/// `ERR_DIFF_BAD_HUNK`, `ERR_DIFF_MISMATCH` and `ERR_DIFF_MULTI_FILE`. A
+/// message ends with ` at patch line N`, 1-based, when the problem has a line.
+pub enum DiffError {
+    /// Cannot apply patch: not a unified patch: it has no hunk
+    NotAPatch,
+    BadHunk { pub message: str },
+    Mismatch { pub message: str },
+    MultiFile { pub message: str },
+}
+
+fn at_line(what: str, at: u64) -> str {
+    "Cannot apply patch: ${what} at patch line ${at + 1u64}"
+}
+
+fn applied(base: napi.Buffer, patch: napi.Buffer) -> napi.Buffer fails { diff.PatchError } {
+    let out = diff.apply_unified(base.data.view_of(), patch.data.view_of())?
+    napi.Buffer.from_vec(out.into_vec())
 }
 
 /// Applies a single-file unified patch to `base`.
 @derive(napi.Export)
-pub fn apply(base: napi.Buffer, patch: napi.Buffer) -> Applied {
-    try {
-        let out = diff.apply_unified(base.data.view_of(), patch.data.view_of())?
-        Applied { code: "", at: -1.0, data: napi.Buffer.from_vec(out.into_vec()) }
-    } catch {
-        diff.PatchError.NotAPatch => Applied { code: "ERR_DIFF_NOT_A_PATCH", at: -1.0, data: napi.Buffer.new() },
-        diff.PatchError.BadHunk { at } => refused("ERR_DIFF_BAD_HUNK", at),
-        diff.PatchError.Mismatch { at } => refused("ERR_DIFF_MISMATCH", at),
-        diff.PatchError.MultiFile { at } => refused("ERR_DIFF_MULTI_FILE", at),
+pub fn apply(base: napi.Buffer, patch: napi.Buffer) -> napi.Buffer fails { DiffError } {
+    try { applied(base, patch)? } catch {
+        diff.PatchError.NotAPatch => fail DiffError.NotAPatch,
+        diff.PatchError.BadHunk { at } => fail DiffError.BadHunk { message: at_line("malformed hunk", at) },
+        diff.PatchError.Mismatch { at } => fail DiffError.Mismatch { message: at_line("the patch does not match the base", at) },
+        diff.PatchError.MultiFile { at } => fail DiffError.MultiFile { message: at_line("the patch covers more than one file", at) },
     }
+}
+
+@derive(napi.Async)
+pub fn apply_async(base: napi.Buffer, patch: napi.Buffer) -> napi.Buffer fails { DiffError } {
+    apply(base, patch)?
 }
 
 @derive(napi.Object)
@@ -108,6 +141,11 @@ pub fn merge(base: napi.Buffer, ours: napi.Buffer, theirs: napi.Buffer, style: u
     }
     let out = diff.merge_lines_3way(base.data.view_of(), ours.data.view_of(), theirs.data.view_of(), opts)
     Merged { data: napi.Buffer.from_vec(out.bytes.into_vec()), conflicts: out.conflicts.to_f64() }
+}
+
+@derive(napi.Async)
+pub fn merge_async(base: napi.Buffer, ours: napi.Buffer, theirs: napi.Buffer, style: u32, marker_size: u32, base_label: str, ours_label: str, theirs_label: str, eol: str) -> Merged {
+    merge(base, ours, theirs, style, marker_size, base_label, ours_label, theirs_label, eol)
 }
 
 /// Whether the bytes look like a binary file rather than text.

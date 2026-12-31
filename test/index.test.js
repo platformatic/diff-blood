@@ -3,7 +3,11 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 
-const { diffLines, stats, createPatch, applyPatch, merge3, isBinary, Differ } = require('..')
+const {
+  diffLines, stats, createPatch, applyPatch, merge3,
+  diffLinesAsync, statsAsync, createPatchAsync, applyPatchAsync, merge3Async,
+  isBinary, Differ
+} = require('..')
 
 const pairs = [
   ['a\nb\nc\n', 'a\nx\nc\nd\n'],
@@ -186,4 +190,59 @@ test('arguments are validated', () => {
   assert.throws(() => merge3('a', 'b', 'c', { markerSize: 0 }), { name: 'TypeError', message: /markerSize/ })
   assert.throws(() => merge3('a', 'b', 'c', { eol: '\r' }), { name: 'TypeError', message: /eol/ })
   assert.throws(() => new Differ(), { name: 'TypeError', message: /base/ })
+})
+
+test('the asynchronous functions give the same results as the synchronous ones', async () => {
+  const a = 'one\ntwo\nthree\nfour\n'
+  const b = 'one\nTWO\nthree\nfive\nsix\n'
+  assert.deepEqual(await diffLinesAsync(a, b), diffLines(a, b))
+  assert.deepEqual(await diffLinesAsync(a, b, { lines: true }), diffLines(a, b, { lines: true }))
+  assert.deepEqual(await diffLinesAsync(a, b, { ignoreCase: true, minimal: true }), diffLines(a, b, { ignoreCase: true, minimal: true }))
+  assert.deepEqual(await statsAsync(a, b), stats(a, b))
+  const patch = await createPatchAsync(a, b, { oldLabel: 'old', newLabel: 'new', context: 1 })
+  assert.equal(patch, createPatch(a, b, { oldLabel: 'old', newLabel: 'new', context: 1 }))
+  assert.equal(await applyPatchAsync(a, patch), b)
+  assert.deepEqual(await applyPatchAsync(Buffer.from(a), patch), Buffer.from(b))
+  const theirs = 'zero\none\ntwo\nthree\nfour\n'
+  assert.deepEqual(await merge3Async(a, b, theirs), merge3(a, b, theirs))
+  assert.deepEqual(await merge3Async(a, b, 'one\n2\nthree\nfour\n', { style: 'diff3' }), merge3(a, b, 'one\n2\nthree\nfour\n', { style: 'diff3' }))
+})
+
+test('asynchronous calls return before the work is done and can overlap', async () => {
+  const texts = Array.from({ length: 32 }, (_, i) => Array.from({ length: 200 }, (_, k) => `line ${k % (i + 2)}\n`).join(''))
+  const base = texts[0]
+  let ticks = 0
+  const pending = Promise.all(texts.map((text) => createPatchAsync(base, text)))
+  setImmediate(() => ticks++)
+  const patches = await pending
+  assert.equal(ticks, 1)
+  patches.forEach((patch, i) => assert.equal(patch, createPatch(base, texts[i])))
+})
+
+test('the asynchronous functions reject where the synchronous ones throw', async () => {
+  const patch = createPatch('a\nb\nc\n', 'a\nx\nc\n')
+  await assert.rejects(applyPatchAsync('a\nother\nc\n', patch), {
+    code: 'ERR_DIFF_MISMATCH',
+    line: 5,
+    message: 'Cannot apply patch: the patch does not match the base at patch line 5'
+  })
+  await assert.rejects(applyPatchAsync('a\n', ''), (err) => {
+    assert.equal(err.code, 'ERR_DIFF_NOT_A_PATCH')
+    assert.equal(err.message, 'Cannot apply patch: not a unified patch: it has no hunk')
+    assert.equal(err.line, undefined)
+    return true
+  })
+  await assert.rejects(applyPatchAsync('a\n', '--- a\n+++ b\n@@ nonsense @@\n-a\n+b\n'), { code: 'ERR_DIFF_BAD_HUNK' })
+  await assert.rejects(applyPatchAsync('a\nb\nc\n', patch + patch), { code: 'ERR_DIFF_MULTI_FILE' })
+  // Bad arguments reject too, instead of throwing from the call.
+  await assert.rejects(applyPatchAsync('a'), { name: 'TypeError', message: /patch/ })
+  await assert.rejects(diffLinesAsync('a', 'b', { minimal: 1 }), TypeError)
+  await assert.rejects(merge3Async('a', 'b', 'c', { style: 'nope' }), TypeError)
+})
+
+test('applyPatch errors keep their messages', () => {
+  const patch = createPatch('a\nb\nc\n', 'a\nx\nc\n')
+  assert.throws(() => applyPatch('a\n', 'nope'), { message: 'Cannot apply patch: not a unified patch: it has no hunk' })
+  assert.throws(() => applyPatch('a\n', '--- a\n+++ b\n@@ nonsense @@\n-a\n+b\n'), { message: /^Cannot apply patch: malformed hunk at patch line \d+$/ })
+  assert.throws(() => applyPatch('a\nb\nc\n', patch + patch), { message: /^Cannot apply patch: the patch covers more than one file at patch line \d+$/ })
 })

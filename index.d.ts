@@ -114,6 +114,27 @@ export declare function applyPatch<T extends Input>(base: T, patch: Input): Outp
 export declare function merge3(base: string, ours: string, theirs: string, options?: MergeOptions): MergeResult<string>
 export declare function merge3(base: Input, ours: Input, theirs: Input, options?: MergeOptions): MergeResult<string | Buffer>
 
+/** Like `diffLines`, on a thread of the libuv pool. Errors reject the promise. */
+export declare function diffLinesAsync<A extends Input, B extends Input>(
+  oldText: A, newText: B, options: DiffOptions & { lines: true }
+): Promise<Array<EditWithLines<Output<A> | Output<B>>>>
+export declare function diffLinesAsync(oldText: Input, newText: Input, options?: DiffOptions): Promise<Edit[]>
+
+/** Like `stats`, on a thread of the libuv pool. */
+export declare function statsAsync(oldText: Input, newText: Input): Promise<Stats>
+
+/** Like `createPatch`, on a thread of the libuv pool. */
+export declare function createPatchAsync<A extends Input, B extends Input>(
+  oldText: A, newText: B, options?: PatchOptions
+): Promise<A extends string ? Output<B> : Buffer>
+
+/** Like `applyPatch`, on a thread of the libuv pool. Rejects with a `PatchError` when the patch does not apply exactly. */
+export declare function applyPatchAsync<T extends Input>(base: T, patch: Input): Promise<Output<T>>
+
+/** Like `merge3`, on a thread of the libuv pool. */
+export declare function merge3Async(base: string, ours: string, theirs: string, options?: MergeOptions): Promise<MergeResult<string>>
+export declare function merge3Async(base: Input, ours: Input, theirs: Input, options?: MergeOptions): Promise<MergeResult<string | Buffer>>
+
 /** Whether the data looks like a binary file rather than text. */
 export declare function isBinary(data: Input): boolean
 

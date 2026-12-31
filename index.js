@@ -6,12 +6,6 @@ const TYPES = ['equal', 'delete', 'insert']
 const WHITESPACE = ['none', 'trailing', 'change', 'all']
 const STYLES = ['merge', 'diff3', 'zdiff3']
 const EOLS = ['auto', '\n', '\r\n']
-const CODES = {
-  ERR_DIFF_NOT_A_PATCH: 'not a unified patch: it has no hunk',
-  ERR_DIFF_BAD_HUNK: 'malformed hunk',
-  ERR_DIFF_MISMATCH: 'the patch does not match the base',
-  ERR_DIFF_MULTI_FILE: 'the patch covers more than one file'
-}
 
 function objectOf (options) {
   if (options === undefined) return {}
@@ -122,7 +116,13 @@ function lineSource (oldInput, oldBytes, newInput, newBytes) {
   return () => source
 }
 
-function diffLines (oldText, newText, options) {
+// Finishes a native call, synchronous or not.
+function settle (result, finish, failed) {
+  if (!(result instanceof Promise)) return finish(result)
+  return result.then(finish, failed)
+}
+
+function diffLinesWith (plain, folded, oldText, newText, options) {
   const a = bytesOf('oldText', oldText)
   const b = bytesOf('newText', newText)
   options = objectOf(options)
@@ -131,40 +131,49 @@ function diffLines (oldText, newText, options) {
   const minimal = booleanOf('minimal', options.minimal, false)
   const lines = booleanOf('lines', options.lines, false)
   const packed = whitespace === 'none' && !ignoreCase && !minimal
-    ? binding.lines(a, b)
-    : binding.lines_with(a, b, WHITESPACE.indexOf(whitespace), ignoreCase, minimal)
-  return editsOf(packed, lines ? lineSource(oldText, a, newText, b) : undefined)
+    ? plain(a, b)
+    : folded(a, b, WHITESPACE.indexOf(whitespace), ignoreCase, minimal)
+  return settle(packed, (packed) => editsOf(packed, lines ? lineSource(oldText, a, newText, b) : undefined))
 }
 
-function stats (oldText, newText) {
-  const [insertions, deletions, unchanged] = binding.counts(bytesOf('oldText', oldText), bytesOf('newText', newText))
-  return { insertions, deletions, unchanged }
+function statsWith (native, oldText, newText) {
+  const counts = native(bytesOf('oldText', oldText), bytesOf('newText', newText))
+  return settle(counts, ([insertions, deletions, unchanged]) => ({ insertions, deletions, unchanged }))
 }
 
-function createPatch (oldText, newText, options) {
+function createPatchWith (native, oldText, newText, options) {
   const a = bytesOf('oldText', oldText)
   const b = bytesOf('newText', newText)
   options = objectOf(options)
   const oldLabel = Buffer.from(labelOf('oldLabel', options.oldLabel, 'a'), 'utf8')
   const newLabel = Buffer.from(labelOf('newLabel', options.newLabel, 'b'), 'utf8')
   const context = integerOf('context', options.context, 0, 0xffffffff, 3)
-  return resultOf(binding.unified(a, b, oldLabel, newLabel, context), [oldText, newText])
+  return settle(native(a, b, oldLabel, newLabel, context), (data) => resultOf(data, [oldText, newText]))
 }
 
-function applyPatch (base, patch) {
-  const result = binding.apply(bytesOf('base', base), bytesOf('patch', patch))
-  if (result.code !== '') {
-    const where = result.at < 0 ? '' : ` at patch line ${result.at + 1}`
-    const err = new Error(`Cannot apply patch: ${CODES[result.code]}${where}`)
-    err.code = result.code
-    // 1-based line of the patch, when the problem has one.
-    if (result.at >= 0) err.line = result.at + 1
-    throw err
+// Native failures carry a code and a message that ends with the 1-based
+// line of the patch, when the problem has one; see src/lib.blood.
+function patchFailed (err) {
+  if (typeof err.code === 'string' && err.code.startsWith('ERR_DIFF_')) {
+    const where = / at patch line (\d+)$/.exec(err.message)
+    if (where) err.line = Number(where[1])
   }
-  return resultOf(result.data, [base])
+  throw err
 }
 
-function merge3 (base, ours, theirs, options) {
+function applyPatchWith (native, base, patch) {
+  const a = bytesOf('base', base)
+  const b = bytesOf('patch', patch)
+  let result
+  try {
+    result = native(a, b)
+  } catch (err) {
+    patchFailed(err)
+  }
+  return settle(result, (data) => resultOf(data, [base]), patchFailed)
+}
+
+function merge3With (native, base, ours, theirs, options) {
   const o = bytesOf('base', base)
   const a = bytesOf('ours', ours)
   const b = bytesOf('theirs', theirs)
@@ -172,15 +181,28 @@ function merge3 (base, ours, theirs, options) {
   const style = oneOf('style', options.style, STYLES, 'merge')
   const markerSize = integerOf('markerSize', options.markerSize, 1, 64, 7)
   const eol = oneOf('eol', options.eol, EOLS, 'auto')
-  const merged = binding.merge(
+  const merged = native(
     o, a, b, STYLES.indexOf(style), markerSize,
     labelOf('baseLabel', options.baseLabel, ''),
     labelOf('oursLabel', options.oursLabel, ''),
     labelOf('theirsLabel', options.theirsLabel, ''),
     eol === 'auto' ? '' : eol
   )
-  return { text: resultOf(merged.data, [base, ours, theirs]), conflicts: merged.conflicts }
+  return settle(merged, (merged) => ({ text: resultOf(merged.data, [base, ours, theirs]), conflicts: merged.conflicts }))
 }
+
+const diffLines = (oldText, newText, options) => diffLinesWith(binding.lines, binding.lines_with, oldText, newText, options)
+const stats = (oldText, newText) => statsWith(binding.counts, oldText, newText)
+const createPatch = (oldText, newText, options) => createPatchWith(binding.unified, oldText, newText, options)
+const applyPatch = (base, patch) => applyPatchWith(binding.apply, base, patch)
+const merge3 = (base, ours, theirs, options) => merge3With(binding.merge, base, ours, theirs, options)
+
+// The asynchronous forms reject where the synchronous ones throw, bad arguments included.
+const diffLinesAsync = async (oldText, newText, options) => diffLinesWith(binding.lines_async, binding.lines_with_async, oldText, newText, options)
+const statsAsync = async (oldText, newText) => statsWith(binding.counts_async, oldText, newText)
+const createPatchAsync = async (oldText, newText, options) => createPatchWith(binding.unified_async, oldText, newText, options)
+const applyPatchAsync = async (base, patch) => applyPatchWith(binding.apply_async, base, patch)
+const merge3Async = async (base, ours, theirs, options) => merge3With(binding.merge_async, base, ours, theirs, options)
 
 function isBinary (data) {
   return binding.binary(bytesOf('data', data))
@@ -207,5 +229,18 @@ class Differ {
   }
 }
 
-module.exports = { diffLines, stats, createPatch, applyPatch, merge3, isBinary, Differ }
+module.exports = {
+  diffLines,
+  stats,
+  createPatch,
+  applyPatch,
+  merge3,
+  diffLinesAsync,
+  statsAsync,
+  createPatchAsync,
+  applyPatchAsync,
+  merge3Async,
+  isBinary,
+  Differ
+}
 module.exports.default = module.exports

@@ -4,57 +4,87 @@ namespace diff_blood.napi_generated
 @c_fn("blood_napi_cb_0_lines")
 fn cb_0_lines(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_lines(env, info) }
 
-@c_fn("blood_napi_cb_1_lines_with")
-fn cb_1_lines_with(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_lines_with(env, info) }
+@c_fn("blood_napi_cb_1_lines_async")
+fn cb_1_lines_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Async_for_lines_async(env, info) }
 
-@c_fn("blood_napi_cb_2_counts")
-fn cb_2_counts(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_counts(env, info) }
+@c_fn("blood_napi_cb_2_lines_with")
+fn cb_2_lines_with(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_lines_with(env, info) }
 
-@c_fn("blood_napi_cb_3_unified")
-fn cb_3_unified(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_unified(env, info) }
+@c_fn("blood_napi_cb_3_lines_with_async")
+fn cb_3_lines_with_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Async_for_lines_with_async(env, info) }
 
-@c_fn("blood_napi_cb_4_apply")
-fn cb_4_apply(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_apply(env, info) }
+@c_fn("blood_napi_cb_4_counts")
+fn cb_4_counts(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_counts(env, info) }
 
-@c_fn("blood_napi_cb_5_merge")
-fn cb_5_merge(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_merge(env, info) }
+@c_fn("blood_napi_cb_5_counts_async")
+fn cb_5_counts_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Async_for_counts_async(env, info) }
 
-@c_fn("blood_napi_cb_6_binary")
-fn cb_6_binary(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_binary(env, info) }
+@c_fn("blood_napi_cb_6_unified")
+fn cb_6_unified(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_unified(env, info) }
 
-@c_fn("blood_napi_cb_7_differ_new")
-fn cb_7_differ_new(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Constructor_for_differ_new(env, info) }
+@c_fn("blood_napi_cb_7_unified_async")
+fn cb_7_unified_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Async_for_unified_async(env, info) }
 
-@c_fn("blood_napi_cb_8_differ_lines")
-fn cb_8_differ_lines(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Method_for_differ_lines(env, info) }
+@c_fn("blood_napi_cb_8_apply")
+fn cb_8_apply(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_apply(env, info) }
 
-@c_fn("blood_napi_cb_9_differ_original")
-fn cb_9_differ_original(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Method_for_differ_original(env, info) }
+@c_fn("blood_napi_cb_9_apply_async")
+fn cb_9_apply_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Async_for_apply_async(env, info) }
+
+@c_fn("blood_napi_cb_10_merge")
+fn cb_10_merge(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_merge(env, info) }
+
+@c_fn("blood_napi_cb_11_merge_async")
+fn cb_11_merge_async(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Async_for_merge_async(env, info) }
+
+@c_fn("blood_napi_cb_12_binary")
+fn cb_12_binary(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Export_for_binary(env, info) }
+
+@c_fn("blood_napi_cb_13_differ_new")
+fn cb_13_differ_new(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Constructor_for_differ_new(env, info) }
+
+@c_fn("blood_napi_cb_14_differ_lines")
+fn cb_14_differ_lines(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Method_for_differ_lines(env, info) }
+
+@c_fn("blood_napi_cb_15_differ_original")
+fn cb_15_differ_original(env: napi.Env, info: napi.CallbackInfo) -> napi.Value needs { napi.Napi } { diff_blood.Method_for_differ_original(env, info) }
 
 pub extern service NapiSymbols {
     @c_symbol("blood_napi_cb_0_lines") fn cb_0_lines() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_1_lines_with") fn cb_1_lines_with() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_2_counts") fn cb_2_counts() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_3_unified") fn cb_3_unified() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_4_apply") fn cb_4_apply() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_5_merge") fn cb_5_merge() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_6_binary") fn cb_6_binary() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_7_differ_new") fn cb_7_differ_new() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_8_differ_lines") fn cb_8_differ_lines() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
-    @c_symbol("blood_napi_cb_9_differ_original") fn cb_9_differ_original() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_1_lines_async") fn cb_1_lines_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_2_lines_with") fn cb_2_lines_with() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_3_lines_with_async") fn cb_3_lines_with_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_4_counts") fn cb_4_counts() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_5_counts_async") fn cb_5_counts_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_6_unified") fn cb_6_unified() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_7_unified_async") fn cb_7_unified_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_8_apply") fn cb_8_apply() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_9_apply_async") fn cb_9_apply_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_10_merge") fn cb_10_merge() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_11_merge_async") fn cb_11_merge_async() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_12_binary") fn cb_12_binary() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_13_differ_new") fn cb_13_differ_new() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_14_differ_lines") fn cb_14_differ_lines() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
+    @c_symbol("blood_napi_cb_15_differ_original") fn cb_15_differ_original() -> std.ffi.CFn<fn(napi.Env, napi.CallbackInfo) -> napi.Value>;
 }
 
 fn register_all(env: napi.Env, exports: napi.Value) -> () needs { napi.Napi, NapiSymbols } fails { napi.Error } {
     napi.define_function(env, exports, "lines", NapiSymbols.cb_0_lines())?
-    napi.define_function(env, exports, "lines_with", NapiSymbols.cb_1_lines_with())?
-    napi.define_function(env, exports, "counts", NapiSymbols.cb_2_counts())?
-    napi.define_function(env, exports, "unified", NapiSymbols.cb_3_unified())?
-    napi.define_function(env, exports, "apply", NapiSymbols.cb_4_apply())?
-    napi.define_function(env, exports, "merge", NapiSymbols.cb_5_merge())?
-    napi.define_function(env, exports, "binary", NapiSymbols.cb_6_binary())?
-    let class_0 = napi.define_class(env, "Differ", NapiSymbols.cb_7_differ_new())?
-    napi.define_method(env, class_0, "lines", NapiSymbols.cb_8_differ_lines())?
-    napi.define_method(env, class_0, "original", NapiSymbols.cb_9_differ_original())?
+    napi.define_function(env, exports, "lines_async", NapiSymbols.cb_1_lines_async())?
+    napi.define_function(env, exports, "lines_with", NapiSymbols.cb_2_lines_with())?
+    napi.define_function(env, exports, "lines_with_async", NapiSymbols.cb_3_lines_with_async())?
+    napi.define_function(env, exports, "counts", NapiSymbols.cb_4_counts())?
+    napi.define_function(env, exports, "counts_async", NapiSymbols.cb_5_counts_async())?
+    napi.define_function(env, exports, "unified", NapiSymbols.cb_6_unified())?
+    napi.define_function(env, exports, "unified_async", NapiSymbols.cb_7_unified_async())?
+    napi.define_function(env, exports, "apply", NapiSymbols.cb_8_apply())?
+    napi.define_function(env, exports, "apply_async", NapiSymbols.cb_9_apply_async())?
+    napi.define_function(env, exports, "merge", NapiSymbols.cb_10_merge())?
+    napi.define_function(env, exports, "merge_async", NapiSymbols.cb_11_merge_async())?
+    napi.define_function(env, exports, "binary", NapiSymbols.cb_12_binary())?
+    let class_0 = napi.define_class(env, "Differ", NapiSymbols.cb_13_differ_new())?
+    napi.define_method(env, class_0, "lines", NapiSymbols.cb_14_differ_lines())?
+    napi.define_method(env, class_0, "original", NapiSymbols.cb_15_differ_original())?
     napi.set_property(env, exports, "Differ", class_0)?
 }
 
